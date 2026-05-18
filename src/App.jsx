@@ -74,7 +74,7 @@ const App = () => {
 
       // Parse hourly (next 24 hours = 9 items to cover a full 24h span)
       const hourly = forecast.slice(0, 9).map(item => ({
-        time: new Date(item.dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        time: new Date((item.dt + current.timezone) * 1000).toLocaleTimeString('en-US', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit' }),
         temp: Math.round(item.main.temp),
         condition: item.weather[0].main
       }));
@@ -82,7 +82,7 @@ const App = () => {
       // Parse daily (group by day)
       const dailyMap = {};
       forecast.forEach(item => {
-        const date = new Date(item.dt * 1000).toLocaleDateString('en-US', { weekday: 'short' });
+        const date = new Date((item.dt + current.timezone) * 1000).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short' });
         if (!dailyMap[date]) dailyMap[date] = { min: item.main.temp_min, max: item.main.temp_max, condition: item.weather[0].main };
         else {
           dailyMap[date].min = Math.min(dailyMap[date].min, item.main.temp_min);
@@ -98,6 +98,7 @@ const App = () => {
 
       const parsedData = {
         name: current.name,
+        timezone: current.timezone,
         current: {
           temp: Math.round(current.main.temp),
           condition: current.weather[0].main,
@@ -111,8 +112,8 @@ const App = () => {
           humidity: current.main.humidity,
           visibility: (current.visibility / 1000).toFixed(1),
           airQuality: Math.floor(Math.random() * 200 + 50), // Mock AQI
-          sunrise: new Date(current.sys.sunrise * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          sunset: new Date(current.sys.sunset * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+          sunrise: new Date((current.sys.sunrise + current.timezone) * 1000).toLocaleTimeString('en-US', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit' }),
+          sunset: new Date((current.sys.sunset + current.timezone) * 1000).toLocaleTimeString('en-US', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit' })
         },
         hourly,
         daily
@@ -140,6 +141,7 @@ const App = () => {
 
     return {
       name: cityName.charAt(0).toUpperCase() + cityName.slice(1),
+      timezone: 0,
       current: {
         temp: Math.floor(Math.random() * 15 + 20),
         condition: rCond,
@@ -178,16 +180,19 @@ const App = () => {
     };
   };
 
-  useEffect(() => { fetchWeather('London'); }, []);
-
   const handleSearch = (e) => {
     e.preventDefault();
     fetchWeather(city);
   };
 
-  const formatDate = (timestamp) => {
-    const date = new Date(timestamp * 1000);
-    return date.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' });
+  const formatDateWithOffset = (timestamp, offset) => {
+    const date = new Date((timestamp + offset) * 1000);
+    return date.toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' });
+  };
+
+  const formatTimeWithOffset = (timestamp, offset) => {
+    const date = new Date((timestamp + offset) * 1000);
+    return date.toLocaleTimeString('en-US', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit' });
   };
 
   const CustomTooltip = ({ active, payload, label }) => {
@@ -215,7 +220,65 @@ const App = () => {
         <div style={{ textAlign: 'center', color: '#ff6b6b', padding: '20px', zIndex: 10, background: 'var(--glass-bg)', borderRadius: '16px' }}>
           <h2>Oops!</h2>
           <p>{error}</p>
-          <button onClick={() => fetchWeather('London')} style={{ marginTop: '16px', padding: '8px 16px', borderRadius: '8px', border: 'none', background: 'var(--accent)', cursor: 'pointer' }}>Go Back</button>
+          <button onClick={() => { setError(''); setCity(''); }} style={{ marginTop: '16px', padding: '8px 16px', borderRadius: '8px', border: 'none', background: 'var(--accent)', cursor: 'pointer', color: 'white' }}>Go Back</button>
+        </div>
+      ) : !weatherData ? (
+        <div className="initial-search-container" style={{
+          zIndex: 10,
+          background: 'var(--glass-bg)',
+          padding: '40px',
+          borderRadius: '24px',
+          backdropFilter: 'blur(20px)',
+          WebkitBackdropFilter: 'blur(20px)',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          gap: '20px',
+          maxWidth: '400px',
+          width: '90%',
+          boxShadow: '0 8px 32px rgba(0, 0, 0, 0.3)',
+          border: '1px solid rgba(255, 255, 255, 0.1)'
+        }}>
+          <h1 style={{ color: 'white', fontSize: '28px', margin: 0, textAlign: 'center', fontWeight: '600' }}>Welcome to SkyCast</h1>
+          <p style={{ color: 'rgba(255, 255, 255, 0.7)', textAlign: 'center', margin: 0, fontSize: '15px', lineHeight: '1.5' }}>Enter a city to get real-time weather forecasts and insights.</p>
+          <form onSubmit={handleSearch} style={{ width: '100%', display: 'flex', gap: '10px', marginTop: '10px' }}>
+            <input
+              type="text"
+              placeholder="Search city..."
+              style={{
+                flex: 1,
+                padding: '14px 20px',
+                borderRadius: '12px',
+                border: '1px solid rgba(255,255,255,0.1)',
+                background: 'rgba(0, 0, 0, 0.2)',
+                color: 'white',
+                outline: 'none',
+                fontSize: '16px',
+                transition: 'border-color 0.3s'
+              }}
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+              onFocus={(e) => e.target.style.borderColor = 'var(--accent)'}
+              onBlur={(e) => e.target.style.borderColor = 'rgba(255,255,255,0.1)'}
+            />
+            <button type="submit" style={{
+              padding: '14px 20px',
+              borderRadius: '12px',
+              border: 'none',
+              background: 'var(--accent)',
+              color: 'white',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              transition: 'transform 0.2s, background 0.3s'
+            }}
+              onMouseOver={(e) => e.currentTarget.style.transform = 'scale(1.05)'}
+              onMouseOut={(e) => e.currentTarget.style.transform = 'scale(1)'}
+            >
+              <Search size={20} />
+            </button>
+          </form>
         </div>
       ) : weatherData ? (
         <div className="dashboard-container">
@@ -237,9 +300,9 @@ const App = () => {
               <MapPin className="location-icon" size={32} />
               <h1 className="city-name">{weatherData.name}</h1>
               <div className="date-time">
-                {formatDate(weatherData.current.dt)}
+                {formatDateWithOffset(weatherData.current.dt, weatherData.timezone)}
                 <span className="time-accent">
-                  {new Date(weatherData.current.dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  {formatTimeWithOffset(weatherData.current.dt, weatherData.timezone)}
                 </span>
               </div>
 
@@ -314,7 +377,7 @@ const App = () => {
 
             {/* Hourly Chart */}
             <div className="glass-panel">
-              <h2 className="section-title">Today At</h2>
+              <h2 className="section-title">Today's Temperature At</h2>
               <div className="chart-scroll-wrapper">
                 <div className="chart-container">
                   <ResponsiveContainer width="100%" height="100%">
@@ -330,7 +393,7 @@ const App = () => {
 
             {/* 7-Day Forecast */}
             <div className="glass-panel">
-              <h2 className="section-title">7-Day Forecast</h2>
+              <h2 className="section-title">6-Day Forecast</h2>
               <div className="forecast-row">
                 {weatherData.daily.map((day, idx) => (
                   <div key={idx} className="forecast-card">
