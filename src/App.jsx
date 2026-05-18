@@ -72,8 +72,8 @@ const App = () => {
       const current = currentRes.data;
       const forecast = forecastRes.data.list;
 
-      // Parse hourly (next 24 hours = 8 items)
-      const hourly = forecast.slice(0, 8).map(item => ({
+      // Parse hourly (next 24 hours = 9 items to cover a full 24h span)
+      const hourly = forecast.slice(0, 9).map(item => ({
         time: new Date(item.dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         temp: Math.round(item.main.temp),
         condition: item.weather[0].main
@@ -164,6 +164,7 @@ const App = () => {
         { time: '11 PM', temp: 34, condition: 'Rain' },
         { time: '2 AM', temp: 32, condition: 'Rain' },
         { time: '5 AM', temp: 30, condition: 'Clear' },
+        { time: '8 AM', temp: 29, condition: 'Clear' },
       ],
       daily: [
         { day: 'Today', min: 34, max: 44, condition: 'Clear' },
@@ -314,14 +315,16 @@ const App = () => {
             {/* Hourly Chart */}
             <div className="glass-panel">
               <h2 className="section-title">Today At</h2>
-              <div className="chart-container">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={weatherData.hourly}>
-                    <XAxis dataKey="time" stroke="rgba(255,255,255,0.4)" axisLine={false} tickLine={false} tick={{ fill: 'rgba(255,255,255,0.6)', fontSize: 12 }} />
-                    <Tooltip content={<CustomTooltip />} />
-                    <Line type="monotone" dataKey="temp" stroke="var(--accent)" strokeWidth={3} dot={{ fill: 'var(--accent)', strokeWidth: 2, r: 4 }} />
-                  </LineChart>
-                </ResponsiveContainer>
+              <div className="chart-scroll-wrapper">
+                <div className="chart-container">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={weatherData.hourly}>
+                      <XAxis dataKey="time" stroke="rgba(255,255,255,0.4)" axisLine={false} tickLine={false} tick={{ fill: 'rgba(255,255,255,0.6)', fontSize: 12 }} padding={{ left: 20, right: 20 }} interval={0} />
+                      <Tooltip content={<CustomTooltip />} />
+                      <Line type="monotone" dataKey="temp" stroke="var(--accent)" strokeWidth={3} dot={{ fill: 'var(--accent)', strokeWidth: 2, r: 4 }} />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
               </div>
             </div>
 
